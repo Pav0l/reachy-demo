@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Rock Paper Scissors — Reachy Mini</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Connect View -->
+    <div id="connectView" class="connect-view">
+        <div class="connect-card">
+            <div class="connect-emoji">✊ ✋ ✌️</div>
+            <h2>Rock Paper Scissors</h2>
+            <p>Play against your Reachy Mini!</p>
+            <div class="ip-row">
+                <input type="text" id="robotIp" class="ip-input" placeholder="Robot IP (e.g. 192.168.1.42)" />
+            </div>
+            <button class="btn-connect" id="connectBtn" onclick="connectToRobot()">Connect</button>
+            <div class="connect-error hidden" id="connectError"></div>
+        </div>
+    </div>
+
+    <!-- Game View -->
+    <div id="gameView" class="hidden">
+        <header class="header">
+            <div class="header-left">
+                <a href="index.html" class="btn-sm" style="text-decoration:none">← Apps</a>
+                <div class="status-dot connected"></div>
+                <span id="robotLabel">Connected</span>
+            </div>
+            <div class="header-right">
+                <button class="btn-sm" onclick="disconnect()">Disconnect</button>
+            </div>
+        </header>
+
+        <div class="app-container">
+            <!-- Scoreboard -->
+            <div class="scoreboard">
+                <div class="score-item">
+                    <div class="score-label">You</div>
+                    <div class="score-value" id="playerScore">0</div>
+                </div>
+                <div class="score-item draws">
+                    <div class="score-label">Draws</div>
+                    <div class="score-value" id="drawScore">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">Reachy</div>
+                    <div class="score-value" id="reachyScore">0</div>
+                </div>
+            </div>
+
+            <!-- Game Status -->
+            <div class="game-status" id="gameStatus">Ready to play!</div>
+
+            <!-- Matchup display -->
+            <div class="matchup hidden" id="matchup">
+                <div class="matchup-choice" id="playerChoiceDisplay"></div>
+                <div class="matchup-vs">vs</div>
+                <div class="matchup-choice" id="reachyChoiceDisplay"></div>
+            </div>
+
+            <!-- Play Button -->
+            <button class="btn-play" id="playBtn" onclick="startGame()">Play!</button>
+
+            <!-- RPS Buttons -->
+            <div class="rps-buttons hidden" id="rpsButtons">
+                <button class="rps-btn" onclick="makeChoice('rock')">
+                    <span class="rps-emoji">🪨</span>
+                    <span>Rock</span>
+                </button>
+                <button class="rps-btn" onclick="makeChoice('paper')">
+                    <span class="rps-emoji">📄</span>
+                    <span>Paper</span>
+                </button>
+                <button class="rps-btn" onclick="makeChoice('scissors')">
+                    <span class="rps-emoji">✂️</span>
+                    <span>Scissors</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Config ---
+        let robotIp = '';
+        let sdkWs = null;
+
+        const DEG2RAD = Math.PI / 180;
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+        const EMOJIS = { rock: '🪨', paper: '📄', scissors: '✂️' };
+        const NAMES = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
+        const MOVES = ['rock', 'paper', 'scissors'];
+
+        // Poses in degrees (converted to radians when sent)
+        const POSES = {
+            neutral: { roll: 0, pitch: 0, yaw: 0, rAnt: 0, lAnt: 0, z: 0 },
+            rock: { roll: 0, pitch: -10, yaw: 0, rAnt: -120, lAnt: 120, z: -0.02 },
+            paper: { roll: 0, pitch: 10, yaw: 0, rAnt: -40, lAnt: 40, z: 0.02 },
+            scissors: { roll: 0, pitch: 0, yaw: 0, rAnt: 40, lAnt: -40, z: 0 },
+        };
+
+        let score = { player: 0, reachy: 0, draws: 0 };
+        let gameActive = false;
+
+        // --- API helpers ---
+        function api(path) {
+            return `http://${robotIp}:8000/api${path}`;
+        }
+
+        async function postJson(path, body) {
+            const res = await fetch(api(path), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            return res.json();
+        }
+
+        function makePoseBody(pose) {
+            return {
+                target_head_pose: {
+                    x: pose.x ?? 0, y: pose.y ?? 0, z: pose.z ?? 0,
+                    roll: pose.roll * DEG2RAD,
+                    pitch: pose.pitch * DEG2RAD,
+                    yaw: pose.yaw * DEG2RAD,
+                },
+                target_antennas: [pose.rAnt * DEG2RAD, pose.lAnt * DEG2RAD],
+            };
+        }
+
+        function makeGotoBody(pose, duration) {
+            return {
+                head_pose: {
+                    x: pose.x ?? 0, y: pose.y ?? 0, z: pose.z ?? 0,
+                    roll: pose.roll * DEG2RAD,
+                    pitch: pose.pitch * DEG2RAD,
+                    yaw: pose.yaw * DEG2RAD,
+                },
+                antennas: [pose.rAnt * DEG2RAD, pose.lAnt * DEG2RAD],
+                duration: duration,
+            };
+        }
+
+        async function setTarget(pose) {
+            await postJson('/move/set_target', makePoseBody(pose));
+        }
+
+        async function gotoTarget(pose, duration) {
+            await postJson('/move/goto', makeGotoBody(pose, duration));
+        }
+
+        async function playSound(file) {
+            await postJson('/media/play_sound', { file });
+        }
+
+        // --- Connection ---
+        async function connectToRobot() {
+            const ip = document.getElementById('robotIp').value.trim();
+            if (!ip) return showConnectError('Enter your robot\'s IP address');
+
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            btn.textContent = 'Connecting…';
+            hideConnectError();
+
+            try {
+                const res = await fetch(`http://${ip}:8000/api/motors/status`, {
+                    signal: AbortSignal.timeout(5000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                robotIp = ip;
+                localStorage.setItem('reachy_rps_ip', ip);
+
+                // Open SDK WebSocket for sound commands
+                sdkWs = new WebSocket(`ws://${ip}:8000/ws/sdk`);
+
+                // Wake up the robot
+                try { await postJson('/move/play/wake_up', {}); } catch (_) { }
+
+                document.getElementById('connectView').classList.add('hidden');
+                document.getElementById('gameView').classList.remove('hidden');
+                document.getElementById('robotLabel').textContent = ip;
+            } catch (e) {
+                showConnectError(`Can't reach robot at ${ip}:8000 — check the IP and make sure the daemon is running.`);
+                btn.disabled = false;
+                btn.textContent = 'Connect';
+            }
+        }
+
+        function disconnect() {
+            if (sdkWs) { sdkWs.close(); sdkWs = null; }
+            document.getElementById('gameView').classList.add('hidden');
+            document.getElementById('connectView').classList.remove('hidden');
+            gameActive = false;
+            resetGameUI();
+        }
+
+        function showConnectError(msg) {
+            const el = document.getElementById('connectError');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function hideConnectError() {
+            document.getElementById('connectError').classList.add('hidden');
+        }
+
+        // Restore last IP
+        document.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('reachy_rps_ip');
+            if (saved) document.getElementById('robotIp').value = saved;
+        });
+
+        // --- UI helpers ---
+        function setStatus(text, cls) {
+            const el = document.getElementById('gameStatus');
+            el.textContent = text;
+            el.className = 'game-status' + (cls ? ' ' + cls : '');
+        }
+
+        function updateScore() {
+            document.getElementById('playerScore').textContent = score.player;
+            document.getElementById('reachyScore').textContent = score.reachy;
+            document.getElementById('drawScore').textContent = score.draws;
+        }
+
+        function resetGameUI() {
+            setStatus('Ready to play!', '');
+            document.getElementById('matchup').classList.add('hidden');
+            document.getElementById('rpsButtons').classList.add('hidden');
+            document.getElementById('playBtn').classList.remove('hidden');
+            document.getElementById('playBtn').disabled = false;
+        }
+
+        // --- Game logic ---
+        function getPlayerResult(player, reachy) {
+            if (player === reachy) return 'draw';
+            if (
+                (player === 'rock' && reachy === 'scissors') ||
+                (player === 'paper' && reachy === 'rock') ||
+                (player === 'scissors' && reachy === 'paper')
+            ) return 'win';
+            return 'lose';
+        }
+
+        async function startGame() {
+            if (gameActive) return;
+            gameActive = true;
+
+            document.getElementById('playBtn').classList.add('hidden');
+            document.getElementById('rpsButtons').classList.add('hidden');
+            document.getElementById('matchup').classList.add('hidden');
+
+            const reachyMove = MOVES[Math.floor(Math.random() * 3)];
+
+            await gotoTarget(POSES.neutral, 0.3);
+            await sleep(400);
+
+            for (const num of ['3', '2', '1']) {
+                setStatus(num, 'countdown');
+                await gotoTarget({ roll: 0, pitch: -15, yaw: 0, rAnt: 0, lAnt: 0, z: 0 }, 0.25);
+                await sleep(350);
+                await gotoTarget(POSES.neutral, 0.25);
+                await sleep(350);
+            }
+
+            setStatus('Shoot!', 'countdown');
+            document.getElementById('rpsButtons').classList.remove('hidden');
+
+            window._pendingReachyMove = reachyMove;
+        }
+
+        async function makeChoice(playerMove) {
+            if (!gameActive) return;
+            gameActive = false;
+
+            const reachyMove = window._pendingReachyMove;
+            document.getElementById('rpsButtons').classList.add('hidden');
+
+            setStatus('…', '');
+            const matchup = document.getElementById('matchup');
+            document.getElementById('playerChoiceDisplay').textContent = `${EMOJIS[playerMove]} ${NAMES[playerMove]}`;
+            document.getElementById('reachyChoiceDisplay').textContent = '?';
+            matchup.classList.remove('hidden');
+
+            await sleep(600);
+
+            await gotoTarget(POSES[reachyMove], 0.5);
+            await sleep(700);
+
+            document.getElementById('reachyChoiceDisplay').textContent = `${EMOJIS[reachyMove]} ${NAMES[reachyMove]}`;
+            await gotoTarget(POSES.neutral, 0.8);
+            await sleep(1000);
+
+            const playerResult = getPlayerResult(playerMove, reachyMove);
+
+            if (playerResult === 'win') {
+                score.player++;
+                setStatus('You win!', 'result-win');
+            } else if (playerResult === 'lose') {
+                score.reachy++;
+                setStatus('Reachy wins!', 'result-lose');
+            } else {
+                score.draws++;
+                setStatus('Draw!', 'result-draw');
+            }
+            updateScore();
+            await sleep(600);
+
+            if (playerResult === 'lose') {
+                await celebrate();
+            } else if (playerResult === 'win') {
+                await beSad();
+            } else {
+                await shrug();
+            }
+
+            await gotoTarget(POSES.neutral, 0.8);
+            await sleep(900);
+
+            resetGameUI();
+        }
+
+        // --- Reactions ---
+        async function celebrate() {
+            await playSound('dance1.wav');
+
+            for (let i = 0; i < 3; i++) {
+                await gotoTarget({ roll: 10, pitch: 5, yaw: 12, rAnt: 80, lAnt: -20, z: 0 }, 0.3);
+                await sleep(350);
+                await gotoTarget({ roll: -10, pitch: 5, yaw: -12, rAnt: -20, lAnt: 80, z: 0 }, 0.3);
+                await sleep(350);
+            }
+        }
+
+        async function beSad() {
+            await playSound('impatient1.wav');
+
+            await gotoTarget({ roll: 0, pitch: 20, yaw: 0, rAnt: -80, lAnt: 80, z: -0.01 }, 1.0);
+            await sleep(2000);
+        }
+
+        async function shrug() {
+            await playSound('go_sleep.wav');
+
+            await gotoTarget({ roll: 10, pitch: 0, yaw: 0, rAnt: 50, lAnt: -50, z: 0 }, 0.4);
+            await sleep(500);
+            await gotoTarget({ roll: -10, pitch: 0, yaw: 0, rAnt: -50, lAnt: 50, z: 0 }, 0.4);
+            await sleep(500);
+        }
+    </script>
+</body>
+
+</html>

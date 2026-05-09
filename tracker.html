@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Sound Tracker — Reachy Mini</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .tracker-container {
+            margin: 0 auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .tracker-controls {
+            width: 480px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 0.72em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+        }
+
+        /* Compass */
+        .compass-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .compass {
+            position: relative;
+            width: 240px;
+            height: 240px;
+        }
+
+        .compass-ring {
+            width: 100%;
+            height: 100%;
+            border: 3px solid var(--bg-card-light);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .compass-cardinal {
+            position: absolute;
+            font-size: 0.72em;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .compass-cardinal.c-front {
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text-dim);
+        }
+
+        .compass-cardinal.c-back {
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .compass-cardinal.c-left {
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .compass-cardinal.c-right {
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .compass-arrow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 90px;
+            background: linear-gradient(to top, transparent 0%, var(--coral) 100%);
+            border-radius: 3px;
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%) rotate(0deg);
+            transition: transform 0.2s ease-out;
+        }
+
+        .compass-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 14px;
+            height: 14px;
+            background: var(--coral);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.2);
+        }
+
+        .compass-dot.speech {
+            box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.2), 0 0 20px var(--coral);
+        }
+
+        /* Robot icon at center of compass showing which way it faces */
+        .compass-robot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8em;
+            pointer-events: none;
+            z-index: 1;
+            transition: transform 0.3s ease-out;
+        }
+
+        /* Arc showing where sound is coming from */
+        .compass-arc {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* Info readout */
+        .readout {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+        }
+
+        .readout-item {
+            text-align: center;
+        }
+
+        .readout-value {
+            font-size: 1.8em;
+            font-weight: 800;
+        }
+
+        .readout-label {
+            font-size: 0.75em;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .speech-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.82em;
+            font-weight: 600;
+        }
+
+        .speech-badge.active {
+            background: rgba(255, 107, 53, 0.15);
+            color: var(--coral);
+        }
+
+        .speech-badge.inactive {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+        }
+
+        .speech-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .speech-badge.active .speech-dot {
+            background: var(--coral);
+            box-shadow: 0 0 8px var(--coral);
+        }
+
+        .speech-badge.inactive .speech-dot {
+            background: var(--text-muted);
+        }
+
+        /* Controls */
+        .track-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-track {
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: 14px;
+            font-size: 1.2em;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.12s;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-track:active {
+            transform: scale(0.97);
+        }
+
+        .btn-track.start {
+            background: linear-gradient(135deg, var(--coral) 0%, var(--coral-dark) 100%);
+            color: white;
+        }
+
+        .btn-track.stop {
+            background: rgba(245, 101, 101, 0.15);
+            border: 2px solid var(--red);
+            color: var(--red);
+        }
+
+        /* Settings */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .setting-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .setting-label {
+            font-size: 0.85em;
+            color: var(--text-dim);
+            flex: 1;
+        }
+
+        .setting-hint {
+            font-size: 0.72em;
+            color: var(--text-muted);
+        }
+
+        .toggle-pills {
+            display: flex;
+            gap: 4px;
+        }
+
+        .pill {
+            padding: 6px 14px;
+            border: 2px solid var(--bg-card-light);
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text-dim);
+            font-size: 0.82em;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .pill.active {
+            border-color: var(--coral);
+            color: var(--coral);
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        /* Status log */
+        .status-log {
+            overflow-y: auto;
+            font-size: 0.75em;
+            color: var(--text-muted);
+            font-family: 'Inter', monospace;
+            line-height: 1.8;
+        }
+
+        .status-log .highlight {
+            color: var(--coral);
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Connect View -->
+    <div id="connectView" class="connect-view">
+        <div class="connect-card">
+            <div class="connect-emoji">🎯 🔊</div>
+            <h2>Sound Tracker</h2>
+            <p>Reachy follows the source of sound</p>
+            <div class="ip-row">
+                <input type="text" id="robotIp" class="ip-input" placeholder="Robot IP (e.g. 192.168.1.42)" />
+            </div>
+            <button class="btn-connect" id="connectBtn" onclick="connectToRobot()">Connect</button>
+            <div class="connect-error hidden" id="connectError"></div>
+        </div>
+    </div>
+
+    <!-- Main View -->
+    <div id="mainView" class="hidden">
+        <header class="header">
+            <div class="header-left">
+                <a href="index.html" class="btn-sm" style="text-decoration:none">&larr; Apps</a>
+                <div class="status-dot connected"></div>
+                <span id="robotLabel">Connected</span>
+            </div>
+            <div class="header-right">
+                <button class="btn-sm" onclick="disconnect()">Disconnect</button>
+            </div>
+        </header>
+
+        <div class="tracker-container">
+            <div class="tracker-controls">
+                <!-- Compass -->
+                <div class="card">
+                    <div class="card-title">Sound Direction</div>
+                    <div class="compass-wrap">
+                        <div class="compass">
+                            <div class="compass-ring">
+                                <div class="compass-cardinal c-front">Front</div>
+                                <div class="compass-cardinal c-back">Back</div>
+                                <div class="compass-cardinal c-left">Left</div>
+                                <div class="compass-cardinal c-right">Right</div>
+                                <canvas class="compass-arc" id="compassArc" width="240" height="240"></canvas>
+                                <div class="compass-arrow" id="soundArrow"></div>
+                                <div class="compass-dot" id="compassDot"></div>
+                                <div class="compass-robot" id="robotHead">🤖</div>
+                            </div>
+                        </div>
+
+                        <div class="readout">
+                            <div class="readout-item">
+                                <div class="readout-value" id="doaAngle">--</div>
+                                <div class="readout-label">Sound direction</div>
+                            </div>
+                            <div class="readout-item">
+                                <div class="readout-value" id="robotYaw">0°</div>
+                                <div class="readout-label">Reachy facing</div>
+                            </div>
+                        </div>
+
+                        <div class="speech-badge inactive" id="speechBadge">
+                            <div class="speech-dot"></div>
+                            <span id="speechLabel">No speech</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tracking control -->
+                <div class="card">
+                    <div class="card-title">Tracking</div>
+                    <div class="track-controls">
+                        <button class="btn-track start" id="trackBtn" onclick="toggleTracking()">
+                            Start Tracking
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <div class="card">
+                    <div class="card-title">Settings</div>
+
+                    <div class="setting-row">
+                        <div>
+                            <div class="setting-label">Move</div>
+                            <div class="setting-hint">Which parts follow the sound</div>
+                        </div>
+                        <div class="toggle-pills">
+                            <button class="pill active" id="moveHead" onclick="setMoveMode('head')">Head</button>
+                            <button class="pill" id="moveBoth" onclick="setMoveMode('both')">Head + Body</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div>
+                            <div class="setting-label">Trigger</div>
+                            <div class="setting-hint">When to move</div>
+                        </div>
+                        <div class="toggle-pills">
+                            <button class="pill active" id="trigAlways" onclick="setTrigger('always')">Always</button>
+                            <button class="pill" id="trigSpeech" onclick="setTrigger('speech')">Speech only</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div>
+                            <div class="setting-label">Speed</div>
+                            <div class="setting-hint">How fast Reachy reacts</div>
+                        </div>
+                        <div class="toggle-pills">
+                            <button class="pill" id="speedSlow" onclick="setSpeed('slow')">Slow</button>
+                            <button class="pill active" id="speedMed" onclick="setSpeed('medium')">Medium</button>
+                            <button class="pill" id="speedFast" onclick="setSpeed('fast')">Fast</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="tracker-controls">
+                <!-- Log -->
+                <div class="card">
+                    <div class="card-title">Log</div>
+                    <div class="status-log" id="statusLog"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEG2RAD = Math.PI / 180;
+        const RAD2DEG = 180 / Math.PI;
+
+        let robotIp = '';
+        let tracking = false;
+        let pollTimer = null;
+        let moveMode = 'head';
+        let trigger = 'always';
+        let speedDuration = 0.6;
+
+        let currentHeadYaw = 0;
+        let currentBodyYaw = 0;
+
+        function api(path) { return `http://${robotIp}:8000/api${path}`; }
+
+        async function postJson(path, body) {
+            const res = await fetch(api(path), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            return res.json();
+        }
+
+        async function apiFetch(path) {
+            const res = await fetch(api(path), { signal: AbortSignal.timeout(2000) });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+
+        // --- Connection ---
+        async function connectToRobot() {
+            const ip = document.getElementById('robotIp').value.trim();
+            if (!ip) return showConnectError("Enter your robot's IP address");
+
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            btn.textContent = 'Connecting…';
+            hideConnectError();
+
+            try {
+                await fetch(`http://${ip}:8000/api/motors/status`, {
+                    signal: AbortSignal.timeout(5000),
+                });
+
+                robotIp = ip;
+                localStorage.setItem('reachy_tracker_ip', ip);
+
+                try { await postJson('/move/play/wake_up', {}); } catch (_) { }
+
+                document.getElementById('connectView').classList.add('hidden');
+                document.getElementById('mainView').classList.remove('hidden');
+                document.getElementById('robotLabel').textContent = ip;
+
+                startPolling();
+            } catch (e) {
+                showConnectError(`Can't reach robot at ${ip}:8000 — check the IP and make sure the daemon is running.`);
+                btn.disabled = false;
+                btn.textContent = 'Connect';
+            }
+        }
+
+        function disconnect() {
+            stopTracking();
+            stopPolling();
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('connectView').classList.remove('hidden');
+        }
+
+        function showConnectError(msg) {
+            const el = document.getElementById('connectError');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function hideConnectError() {
+            document.getElementById('connectError').classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('reachy_tracker_ip');
+            if (saved) document.getElementById('robotIp').value = saved;
+        });
+
+        // --- DOA Polling ---
+        function startPolling() {
+            poll();
+            pollTimer = setInterval(poll, 300);
+        }
+
+        function stopPolling() {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+
+        let lastSpeech = false;
+        let movePending = false;
+
+        async function poll() {
+            try {
+                const data = await apiFetch('/state/doa');
+
+                if (data.angle == null) return;
+
+                const doaRad = data.angle;
+                const speechDetected = !!data.speech_detected;
+
+                // DOA: 0=left, π/2=front, π=right
+                // Convert to display degrees: -90° (right) to +90° (left), 0°=front
+                const displayDeg = (Math.PI / 2 - doaRad) * RAD2DEG;
+
+                updateCompass(displayDeg, speechDetected);
+
+                if (tracking && !movePending) {
+                    if (trigger === 'always' || (trigger === 'speech' && speechDetected)) {
+                        await moveToward(doaRad, speechDetected);
+                    }
+                }
+
+                if (speechDetected && !lastSpeech) {
+                    log(`Speech detected at <span class="highlight">${displayDeg.toFixed(0)}° / ${doaRad.toFixed(4)} rad</span>`);
+                }
+                lastSpeech = speechDetected;
+
+            } catch (e) {
+                // silent
+            }
+        }
+
+        function updateCompass(deg, speech) {
+            // Arrow: rotate so 0° = up (front), positive = left, negative = right
+            // CSS rotation: 0 = up, clockwise positive, so negate
+            document.getElementById('soundArrow').style.transform =
+                `translate(-50%, -100%) rotate(${-deg}deg)`;
+
+            document.getElementById('doaAngle').textContent = `${deg.toFixed(0)}°`;
+
+            const badge = document.getElementById('speechBadge');
+            const label = document.getElementById('speechLabel');
+            if (speech) {
+                badge.className = 'speech-badge active';
+                label.textContent = 'Speech detected';
+            } else {
+                badge.className = 'speech-badge inactive';
+                label.textContent = 'No speech';
+            }
+
+            const dot = document.getElementById('compassDot');
+            dot.className = speech ? 'compass-dot speech' : 'compass-dot';
+
+            drawArc(deg);
+        }
+
+        function drawArc(deg) {
+            const canvas = document.getElementById('compassArc');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 240, 240);
+
+            const cx = 120, cy = 120, r = 105;
+            // 0° display = front = canvas top = -π/2 in canvas coords
+            const angleRad = (-deg) * DEG2RAD - Math.PI / 2;
+            const spread = 15 * DEG2RAD;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, angleRad - spread, angleRad + spread);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255, 107, 53, 0.12)';
+            ctx.fill();
+        }
+
+        // --- Tracking ---
+        function toggleTracking() {
+            if (tracking) {
+                stopTracking();
+            } else {
+                startTracking();
+            }
+        }
+
+        function startTracking() {
+            tracking = true;
+            const btn = document.getElementById('trackBtn');
+            btn.textContent = 'Stop Tracking';
+            btn.className = 'btn-track stop';
+            log('Tracking <span class="highlight">started</span>');
+        }
+
+        function stopTracking() {
+            tracking = false;
+            const btn = document.getElementById('trackBtn');
+            btn.textContent = 'Start Tracking';
+            btn.className = 'btn-track start';
+            log('Tracking stopped');
+        }
+
+        async function moveToward(doaRad, speech) {
+            // DOA: 0=left, π/2=front, π=right
+            // Head yaw: positive=left, negative=right (radians)
+            const targetYaw = Math.PI / 2 - doaRad;
+
+            if (Math.abs(targetYaw) < 5 * DEG2RAD) return;
+
+            movePending = true;
+
+            const clampedYaw = clamp(targetYaw, -160 * DEG2RAD, 160 * DEG2RAD);
+            const clampedAnthena = clamp(targetYaw, -3, 3);
+
+            await sleep(speedDuration * 800);
+            await postJson('/move/goto', {
+                head_pose: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: clampedYaw },
+                antennas: [clampedAnthena, clampedAnthena],
+                duration: speedDuration,
+                body_yaw: clampedYaw,
+            });
+
+            currentHeadYaw = clampedYaw;
+            updateRobotDisplay();
+            log(`Moved to <span class="highlight">${(targetYaw * RAD2DEG).toFixed(0)}°</span>`);
+
+            await sleep(speedDuration * 800);
+
+            movePending = false;
+        }
+
+        function updateRobotDisplay() {
+            const totalDeg = (currentHeadYaw + currentBodyYaw) * RAD2DEG;
+            document.getElementById('robotYaw').textContent = `${totalDeg.toFixed(0)}°`;
+            // Rotate robot emoji to show which way it faces (negate for CSS)
+            document.getElementById('robotHead').style.transform =
+                `translate(-50%, -50%) rotate(${-totalDeg}deg)`;
+        }
+
+        // --- Settings ---
+        function setMoveMode(mode) {
+            moveMode = mode;
+            document.getElementById('moveHead').classList.toggle('active', mode === 'head');
+            document.getElementById('moveBoth').classList.toggle('active', mode === 'both');
+        }
+
+        function setTrigger(t) {
+            trigger = t;
+            document.getElementById('trigAlways').classList.toggle('active', t === 'always');
+            document.getElementById('trigSpeech').classList.toggle('active', t === 'speech');
+        }
+
+        function setSpeed(s) {
+            document.getElementById('speedSlow').classList.toggle('active', s === 'slow');
+            document.getElementById('speedMed').classList.toggle('active', s === 'medium');
+            document.getElementById('speedFast').classList.toggle('active', s === 'fast');
+            if (s === 'slow') speedDuration = 1.2;
+            else if (s === 'medium') speedDuration = 0.6;
+            else speedDuration = 0.3;
+        }
+
+        // --- Helpers ---
+        function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+        function log(html) {
+            const el = document.getElementById('statusLog');
+            const ts = new Date().toLocaleTimeString('en-GB', {
+                hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+            el.innerHTML = `<div><span style="opacity:0.5">${ts}</span> ${html}</div>` + el.innerHTML;
+            while (el.children.length > 30) el.lastChild.remove();
+        }
+    </script>
+</body>
+
+</html>

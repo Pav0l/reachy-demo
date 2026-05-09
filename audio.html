@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Audio Explorer — Reachy Mini</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .audio-container {
+            max-width: 540px;
+            margin: 0 auto;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 14px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 0.72em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+        }
+
+        /* Volume sliders */
+        .volume-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .volume-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .volume-label {
+            font-size: 0.85em;
+            font-weight: 600;
+            min-width: 50px;
+            color: var(--text-dim);
+        }
+
+        .volume-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--bg-card-light);
+            outline: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--coral);
+            cursor: pointer;
+        }
+
+        .volume-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--coral);
+            border: none;
+            cursor: pointer;
+        }
+
+        .volume-value {
+            font-size: 0.85em;
+            font-weight: 700;
+            min-width: 32px;
+            text-align: right;
+            color: var(--text);
+        }
+
+        .btn-test {
+            background: var(--bg-card-light);
+            border: 1px solid var(--text-muted);
+            color: var(--text-dim);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.78em;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-test:active {
+            transform: scale(0.96);
+        }
+
+        /* Sound list */
+        .sound-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .sound-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            background: var(--bg);
+            border-radius: 10px;
+        }
+
+        .sound-name {
+            flex: 1;
+            font-size: 0.88em;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .btn-sound {
+            background: linear-gradient(135deg, var(--coral) 0%, var(--coral-dark) 100%);
+            border: none;
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-sound:active {
+            transform: scale(0.92);
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: 1px solid var(--red);
+            color: var(--red);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font-size: 0.8em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            opacity: 0.6;
+        }
+
+        .btn-delete:hover {
+            opacity: 1;
+        }
+
+        .sound-empty {
+            color: var(--text-muted);
+            font-size: 0.85em;
+            text-align: center;
+            padding: 16px;
+            font-style: italic;
+        }
+
+        /* Stop button */
+        .btn-stop {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid var(--red);
+            border-radius: 14px;
+            background: rgba(245, 101, 101, 0.1);
+            color: var(--red);
+            font-size: 1em;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-stop:active {
+            transform: scale(0.97);
+        }
+
+        /* Upload */
+        .upload-area {
+            border: 2px dashed var(--text-muted);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+
+        .upload-area:hover {
+            border-color: var(--coral);
+        }
+
+        .upload-area.dragging {
+            border-color: var(--coral);
+            background: rgba(255, 107, 53, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .upload-text {
+            font-size: 0.85em;
+            color: var(--text-dim);
+        }
+
+        .upload-hint {
+            font-size: 0.75em;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .upload-progress {
+            margin-top: 12px;
+            font-size: 0.82em;
+            color: var(--coral);
+            font-weight: 600;
+        }
+
+        /* DOA */
+        .doa-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .doa-compass {
+            position: relative;
+            width: 140px;
+            height: 140px;
+        }
+
+        .doa-ring {
+            width: 100%;
+            height: 100%;
+            border: 2px solid var(--bg-card-light);
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .doa-arrow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 55px;
+            background: var(--coral);
+            border-radius: 2px;
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%) rotate(0deg);
+            transition: transform 0.3s ease;
+        }
+
+        .doa-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: var(--coral);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .doa-label-n, .doa-label-s {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7em;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .doa-label-n { top: 4px; }
+        .doa-label-s { bottom: 4px; }
+
+        .doa-info {
+            text-align: center;
+        }
+
+        .doa-angle {
+            font-size: 2em;
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        .doa-unit {
+            font-size: 0.85em;
+            color: var(--text-muted);
+        }
+
+        .doa-status {
+            font-size: 0.82em;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        .doa-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .toggle-label {
+            font-size: 0.82em;
+            color: var(--text-dim);
+        }
+
+        .toggle-btn {
+            background: var(--bg-card-light);
+            border: 1px solid var(--text-muted);
+            color: var(--text-dim);
+            padding: 6px 16px;
+            border-radius: 8px;
+            font-size: 0.82em;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .toggle-btn.active {
+            background: var(--coral);
+            border-color: var(--coral);
+            color: white;
+        }
+
+        /* Media status */
+        .media-status {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .media-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--bg);
+            border-radius: 8px;
+            font-size: 0.8em;
+            font-weight: 600;
+        }
+
+        .media-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .media-dot.ok { background: var(--green); }
+        .media-dot.warn { background: var(--yellow); }
+        .media-dot.err { background: var(--red); }
+    </style>
+</head>
+
+<body>
+    <!-- Connect View -->
+    <div id="connectView" class="connect-view">
+        <div class="connect-card">
+            <div class="connect-emoji">🔊 🎤</div>
+            <h2>Audio Explorer</h2>
+            <p>Explore your Reachy Mini's audio capabilities</p>
+            <div class="ip-row">
+                <input type="text" id="robotIp" class="ip-input" placeholder="Robot IP (e.g. 192.168.1.42)" />
+            </div>
+            <button class="btn-connect" id="connectBtn" onclick="connectToRobot()">Connect</button>
+            <div class="connect-error hidden" id="connectError"></div>
+        </div>
+    </div>
+
+    <!-- Main View -->
+    <div id="mainView" class="hidden">
+        <header class="header">
+            <div class="header-left">
+                <a href="index.html" class="btn-sm" style="text-decoration:none">&larr; Apps</a>
+                <div class="status-dot connected"></div>
+                <span id="robotLabel">Connected</span>
+            </div>
+            <div class="header-right">
+                <button class="btn-sm" onclick="disconnect()">Disconnect</button>
+            </div>
+        </header>
+
+        <div class="audio-container">
+            <!-- Media Status -->
+            <div class="card">
+                <div class="card-title">Media Status</div>
+                <div class="media-status" id="mediaStatus">
+                    <div class="media-badge"><div class="media-dot" id="mediaDotAvailable"></div><span id="mediaLabelAvailable">Checking...</span></div>
+                </div>
+            </div>
+
+            <!-- Volume Control -->
+            <div class="card">
+                <div class="card-title">Speaker</div>
+                <div class="volume-row">
+                    <span class="volume-label">Volume</span>
+                    <input type="range" class="volume-slider" id="speakerSlider" min="0" max="100" value="50" />
+                    <span class="volume-value" id="speakerValue">--</span>
+                    <button class="btn-test" onclick="testSound()">Test</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Microphone</div>
+                <div class="volume-row">
+                    <span class="volume-label">Gain</span>
+                    <input type="range" class="volume-slider" id="micSlider" min="0" max="100" value="50" />
+                    <span class="volume-value" id="micValue">--</span>
+                </div>
+            </div>
+
+            <!-- Sound Player -->
+            <div class="card">
+                <div class="card-title">Play Sound</div>
+                <div class="sound-list" id="soundList">
+                    <div class="sound-empty">Loading sounds...</div>
+                </div>
+                <button class="btn-stop" onclick="stopSound()" style="margin-top: 12px">Stop Playback</button>
+            </div>
+
+            <!-- Upload -->
+            <div class="card">
+                <div class="card-title">Upload Sound</div>
+                <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Click or drag a file here</div>
+                    <div class="upload-hint">.wav, .mp3, .ogg</div>
+                </div>
+                <input type="file" id="fileInput" accept="audio/*" style="display:none" />
+                <div class="upload-progress hidden" id="uploadProgress"></div>
+            </div>
+
+            <!-- Direction of Arrival -->
+            <div class="card">
+                <div class="card-title">Direction of Arrival (Microphone)</div>
+                <div class="doa-display">
+                    <div class="doa-compass">
+                        <div class="doa-ring">
+                            <div class="doa-label-n">Front</div>
+                            <div class="doa-label-s">Back</div>
+                            <div class="doa-arrow" id="doaArrow"></div>
+                            <div class="doa-dot"></div>
+                        </div>
+                    </div>
+                    <div class="doa-info">
+                        <div class="doa-angle" id="doaAngle">--</div>
+                        <div class="doa-unit">degrees</div>
+                        <div class="doa-status" id="doaStatus">Stopped</div>
+                    </div>
+                </div>
+                <div class="doa-toggle">
+                    <span class="toggle-label">Live tracking</span>
+                    <button class="toggle-btn" id="doaToggle" onclick="toggleDoa()">Start</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let robotIp = '';
+        let doaInterval = null;
+
+        function api(path) {
+            return `http://${robotIp}:8000/api${path}`;
+        }
+
+        async function apiFetch(path, opts) {
+            const res = await fetch(api(path), opts);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+
+        async function postJson(path, body) {
+            return apiFetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+        }
+
+        // --- Connection ---
+        async function connectToRobot() {
+            const ip = document.getElementById('robotIp').value.trim();
+            if (!ip) return showConnectError("Enter your robot's IP address");
+
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            btn.textContent = 'Connecting…';
+            hideConnectError();
+
+            try {
+                await fetch(`http://${ip}:8000/api/motors/status`, {
+                    signal: AbortSignal.timeout(5000),
+                });
+
+                robotIp = ip;
+                localStorage.setItem('reachy_audio_ip', ip);
+
+                document.getElementById('connectView').classList.add('hidden');
+                document.getElementById('mainView').classList.remove('hidden');
+                document.getElementById('robotLabel').textContent = ip;
+
+                loadAll();
+            } catch (e) {
+                showConnectError(`Can't reach robot at ${ip}:8000 — check the IP and make sure the daemon is running.`);
+                btn.disabled = false;
+                btn.textContent = 'Connect';
+            }
+        }
+
+        function disconnect() {
+            stopDoa();
+            document.getElementById('mainView').classList.add('hidden');
+            document.getElementById('connectView').classList.remove('hidden');
+        }
+
+        function showConnectError(msg) {
+            const el = document.getElementById('connectError');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function hideConnectError() {
+            document.getElementById('connectError').classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('reachy_audio_ip');
+            if (saved) document.getElementById('robotIp').value = saved;
+        });
+
+        // --- Load all state ---
+        async function loadAll() {
+            await Promise.all([
+                loadMediaStatus(),
+                loadVolumes(),
+                loadSounds(),
+            ]);
+        }
+
+        // --- Media status ---
+        async function loadMediaStatus() {
+            try {
+                const data = await apiFetch('/media/status');
+                const dot = document.getElementById('mediaDotAvailable');
+                const label = document.getElementById('mediaLabelAvailable');
+
+                if (data.no_media) {
+                    dot.className = 'media-dot err';
+                    label.textContent = 'No media (daemon started with --no-media)';
+                } else if (data.released) {
+                    dot.className = 'media-dot warn';
+                    label.textContent = 'Released (another client has control)';
+                } else if (data.available) {
+                    dot.className = 'media-dot ok';
+                    label.textContent = 'Available';
+                } else {
+                    dot.className = 'media-dot warn';
+                    label.textContent = 'Unavailable';
+                }
+            } catch {
+                document.getElementById('mediaDotAvailable').className = 'media-dot err';
+                document.getElementById('mediaLabelAvailable').textContent = 'Error fetching status';
+            }
+        }
+
+        // --- Volume ---
+        async function loadVolumes() {
+            try {
+                const [speaker, mic] = await Promise.all([
+                    apiFetch('/volume/current'),
+                    apiFetch('/volume/microphone/current'),
+                ]);
+                document.getElementById('speakerSlider').value = speaker.volume;
+                document.getElementById('speakerValue').textContent = speaker.volume;
+                document.getElementById('micSlider').value = mic.volume;
+                document.getElementById('micValue').textContent = mic.volume;
+            } catch {
+                document.getElementById('speakerValue').textContent = '?';
+                document.getElementById('micValue').textContent = '?';
+            }
+        }
+
+        document.getElementById('speakerSlider').addEventListener('input', (e) => {
+            document.getElementById('speakerValue').textContent = e.target.value;
+        });
+        document.getElementById('speakerSlider').addEventListener('change', async (e) => {
+            try {
+                const res = await postJson('/volume/set', { volume: parseInt(e.target.value) });
+                document.getElementById('speakerValue').textContent = res.volume;
+                e.target.value = res.volume;
+            } catch { }
+        });
+
+        document.getElementById('micSlider').addEventListener('input', (e) => {
+            document.getElementById('micValue').textContent = e.target.value;
+        });
+        document.getElementById('micSlider').addEventListener('change', async (e) => {
+            try {
+                const res = await postJson('/volume/microphone/set', { volume: parseInt(e.target.value) });
+                document.getElementById('micValue').textContent = res.volume;
+                e.target.value = res.volume;
+            } catch { }
+        });
+
+        async function testSound() {
+            try { await postJson('/volume/test-sound', {}); } catch { }
+        }
+
+        // --- Sounds ---
+        async function loadSounds() {
+            const list = document.getElementById('soundList');
+            try {
+                const data = await apiFetch('/media/sounds');
+                const files = data.files || [];
+                if (files.length === 0) {
+                    list.innerHTML = '<div class="sound-empty">No uploaded sounds. Upload one below!</div>';
+                    return;
+                }
+                list.innerHTML = files.map(f => `
+                    <div class="sound-item">
+                        <span class="sound-name">${escapeHtml(f)}</span>
+                        <button class="btn-sound" onclick="playSound('${escapeAttr(f)}')" title="Play">&#9654;</button>
+                        <button class="btn-delete" onclick="deleteSound('${escapeAttr(f)}')" title="Delete">&times;</button>
+                    </div>
+                `).join('');
+            } catch {
+                list.innerHTML = '<div class="sound-empty">Could not load sounds</div>';
+            }
+        }
+
+        async function playSound(file) {
+            try { await postJson('/media/play_sound', { file }); } catch { }
+        }
+
+        async function stopSound() {
+            try { await postJson('/media/stop_sound', {}); } catch { }
+        }
+
+        async function deleteSound(filename) {
+            if (!confirm(`Delete "${filename}"?`)) return;
+            try {
+                await fetch(api(`/media/sounds/${encodeURIComponent(filename)}`), { method: 'DELETE' });
+                await loadSounds();
+            } catch { }
+        }
+
+        // --- Upload ---
+        const fileInput = document.getElementById('fileInput');
+        const uploadArea = document.getElementById('uploadArea');
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) uploadFile(e.target.files[0]);
+        });
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragging');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragging');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragging');
+            if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+        });
+
+        async function uploadFile(file) {
+            const progress = document.getElementById('uploadProgress');
+            progress.classList.remove('hidden');
+            progress.textContent = `Uploading ${file.name}…`;
+
+            try {
+                const form = new FormData();
+                form.append('file', file);
+                const res = await fetch(api('/media/sounds/upload'), { method: 'POST', body: form });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                progress.textContent = `Uploaded ${file.name}`;
+                fileInput.value = '';
+                await loadSounds();
+            } catch {
+                progress.textContent = 'Upload failed';
+            }
+
+            setTimeout(() => progress.classList.add('hidden'), 3000);
+        }
+
+        // --- Direction of Arrival ---
+        function toggleDoa() {
+            if (doaInterval) {
+                stopDoa();
+            } else {
+                startDoa();
+            }
+        }
+
+        function startDoa() {
+            const btn = document.getElementById('doaToggle');
+            btn.textContent = 'Stop';
+            btn.classList.add('active');
+            document.getElementById('doaStatus').textContent = 'Listening...';
+            pollDoa();
+            doaInterval = setInterval(pollDoa, 500);
+        }
+
+        function stopDoa() {
+            if (doaInterval) {
+                clearInterval(doaInterval);
+                doaInterval = null;
+            }
+            const btn = document.getElementById('doaToggle');
+            btn.textContent = 'Start';
+            btn.classList.remove('active');
+            document.getElementById('doaStatus').textContent = 'Stopped';
+        }
+
+        async function pollDoa() {
+            try {
+                const data = await apiFetch('/state/doa');
+                const angle = typeof data.doa === 'number' ? data.doa : (typeof data.angle === 'number' ? data.angle : null);
+                if (angle !== null) {
+                    const deg = Math.round(angle * (180 / Math.PI) * 10) / 10;
+                    document.getElementById('doaAngle').textContent = deg.toFixed(1);
+                    document.getElementById('doaArrow').style.transform =
+                        `translate(-50%, -100%) rotate(${deg}deg)`;
+                } else {
+                    const val = Object.values(data).find(v => typeof v === 'number');
+                    if (val !== null && val !== undefined) {
+                        const deg = Math.round(val * 10) / 10;
+                        document.getElementById('doaAngle').textContent = deg.toFixed(1);
+                        document.getElementById('doaArrow').style.transform =
+                            `translate(-50%, -100%) rotate(${deg}deg)`;
+                    }
+                }
+            } catch {
+                document.getElementById('doaStatus').textContent = 'Error reading DOA';
+            }
+        }
+
+        // --- Helpers ---
+        function escapeHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function escapeAttr(s) {
+            return s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+    </script>
+</body>
+
+</html>

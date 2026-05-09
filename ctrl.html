@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Joint Controller — Reachy Mini</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .ctrl-container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 12px;
+            display: flex;
+            gap: 32px;
+            align-items: flex-start;
+        }
+
+        .ctrl-left {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ctrl-right {
+            width: 380px;
+            flex-shrink: 0;
+            position: sticky;
+            top: 12px;
+        }
+
+        @media (max-width: 700px) {
+            .ctrl-container {
+                flex-direction: column;
+            }
+            .ctrl-right {
+                width: 100%;
+            }
+        }
+
+        .section-label {
+            font-size: 0.7em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 16px 0 8px;
+        }
+
+        .joint-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .joint-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 8px 12px;
+        }
+
+        .joint-name {
+            width: 70px;
+            font-size: 0.82em;
+            font-weight: 600;
+            color: var(--text-dim);
+            flex-shrink: 0;
+        }
+
+        .joint-btn {
+            width: 44px;
+            height: 44px;
+            border: 2px solid var(--bg-card-light);
+            border-radius: 10px;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 1.3em;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        .joint-btn:active {
+            background: var(--coral);
+            border-color: var(--coral);
+            transform: scale(0.93);
+        }
+
+        .joint-val {
+            flex: 1;
+            text-align: center;
+            font-size: 0.95em;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            min-width: 60px;
+        }
+
+        .joint-val .unit {
+            font-size: 0.7em;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-left: 2px;
+        }
+
+
+        .ctrl-toolbar {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 12px 12px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .step-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .step-label {
+            font-size: 0.78em;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .step-btn {
+            padding: 6px 14px;
+            border: 2px solid var(--bg-card-light);
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-dim);
+            font-size: 0.82em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+
+        .step-btn.active {
+            border-color: var(--coral);
+            color: var(--coral);
+            background: rgba(255, 107, 53, 0.1);
+        }
+
+        .btn-reset {
+            padding: 6px 16px;
+            border: 2px solid var(--bg-card-light);
+            border-radius: 8px;
+            background: var(--bg-card);
+            color: var(--text-dim);
+            font-size: 0.82em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.1s;
+            white-space: nowrap;
+        }
+
+        .btn-reset:active {
+            border-color: var(--coral);
+            transform: scale(0.97);
+        }
+
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.82em;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .back-link:hover { color: var(--coral); }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 6px;
+            font-size: 0.75em;
+            color: var(--text-muted);
+        }
+
+        .status-bar .err { color: var(--red); }
+
+        .api-log {
+            margin-top: 0;
+            background: var(--bg-card);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .api-log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .api-log-title {
+            font-size: 0.7em;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .api-log-clear {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.72em;
+            cursor: pointer;
+            padding: 2px 8px;
+        }
+
+        .api-log-clear:hover { color: var(--coral); }
+
+        .api-log-entries {
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+            font-family: 'Inter', monospace;
+            font-size: 0.72em;
+        }
+
+        .api-entry {
+            padding: 6px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            line-height: 1.5;
+        }
+
+        .api-entry:last-child { border-bottom: none; }
+
+        .api-entry .api-method {
+            color: var(--coral);
+            font-weight: 700;
+            margin-right: 4px;
+        }
+
+        .api-entry .api-path {
+            color: var(--text-dim);
+        }
+
+        .api-entry .api-res {
+            color: var(--text-muted);
+            display: block;
+            white-space: pre-wrap;
+            word-break: break-all;
+            margin-top: 2px;
+        }
+
+        .api-entry .api-res.api-err {
+            color: var(--red);
+        }
+
+        .api-entry .api-time {
+            color: var(--text-muted);
+            font-size: 0.9em;
+            margin-left: 6px;
+        }
+
+        .api-entry .api-ts {
+            color: var(--text-muted);
+            font-size: 0.85em;
+            opacity: 0.6;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Connect View -->
+    <div id="connectView" class="connect-view">
+        <div class="connect-card">
+            <div class="connect-emoji">🎛️</div>
+            <h2>Joint Controller</h2>
+            <p>Move each joint to explore limits</p>
+            <div class="ip-row">
+                <input type="text" id="robotIp" class="ip-input" placeholder="Robot IP (e.g. 192.168.1.42)" />
+            </div>
+            <button class="btn-connect" id="connectBtn" onclick="connectToRobot()">Connect</button>
+            <div class="connect-error hidden" id="connectError"></div>
+        </div>
+    </div>
+
+    <!-- Controller View -->
+    <div id="ctrlView" class="hidden">
+        <header class="header">
+            <div class="header-left">
+                <a href="index.html" class="btn-sm" style="text-decoration:none">← Apps</a>
+                <div class="status-dot connected"></div>
+                <span id="robotLabel">Connected</span>
+            </div>
+            <div class="header-right">
+                <button class="btn-sm" onclick="disconnect()">Disconnect</button>
+            </div>
+        </header>
+
+        <div class="ctrl-toolbar">
+            <div class="step-row">
+                <span class="step-label">Step:</span>
+                <button class="step-btn" onclick="setStep(1)">1°</button>
+                <button class="step-btn active" onclick="setStep(5)">5°</button>
+                <button class="step-btn" onclick="setStep(10)">10°</button>
+                <button class="step-btn" onclick="setStep(25)">25°</button>
+            </div>
+            <button class="btn-reset" onclick="resetAll()">Reset to Neutral</button>
+        </div>
+
+        <div class="ctrl-container">
+            <div class="ctrl-left">
+                <div class="section-label">Head Orientation</div>
+                <div class="joint-grid" id="headJoints"></div>
+
+                <div class="section-label">Head Position</div>
+                <div class="joint-grid" id="posJoints"></div>
+
+                <div class="section-label">Antennas</div>
+                <div class="joint-grid" id="antJoints"></div>
+
+                <div class="status-bar" id="statusBar"></div>
+            </div>
+
+            <div class="ctrl-right">
+                <div class="api-log">
+                    <div class="api-log-header">
+                        <span class="api-log-title">API Log</span>
+                        <button class="api-log-clear" onclick="clearLog()">Clear</button>
+                    </div>
+                    <div class="api-log-entries" id="apiLog"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEG2RAD = Math.PI / 180;
+        const RAD2DEG = 180 / Math.PI;
+
+        let robotIp = '';
+        let step = 5;
+        let pollTimer = null;
+
+        const joints = {
+            roll:  { val: 0, unit: '°', section: 'head', label: 'Roll' },
+            pitch: { val: 0, unit: '°', section: 'head', label: 'Pitch' },
+            yaw:   { val: 0, unit: '°', section: 'head', label: 'Yaw' },
+            x:     { val: 0, unit: 'm',  section: 'pos',  label: 'X', step: 0.005, steps: [0.001, 0.005, 0.01, 0.02] },
+            y:     { val: 0, unit: 'm',  section: 'pos',  label: 'Y', step: 0.005, steps: [0.001, 0.005, 0.01, 0.02] },
+            z:     { val: 0, unit: 'm',  section: 'pos',  label: 'Z', step: 0.005, steps: [0.001, 0.005, 0.01, 0.02] },
+            rAnt:  { val: 0, unit: '°', section: 'ant',  label: 'R Antenna' },
+            lAnt:  { val: 0, unit: '°', section: 'ant',  label: 'L Antenna' },
+        };
+
+        let actual = {};
+
+        // --- API ---
+        function api(path) { return `http://${robotIp}:8000/api${path}`; }
+
+        async function postJson(path, body) {
+            const res = await fetch(api(path), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            return res.json();
+        }
+
+        async function sendTarget() {
+            const j = joints;
+            const path = '/move/set_target';
+            const body = {
+                target_head_pose: {
+                    x: j.x.val, y: j.y.val, z: j.z.val,
+                    roll: j.roll.val * DEG2RAD,
+                    pitch: j.pitch.val * DEG2RAD,
+                    yaw: j.yaw.val * DEG2RAD,
+                },
+                target_antennas: [j.rAnt.val * DEG2RAD, j.lAnt.val * DEG2RAD],
+            };
+            const t0 = performance.now();
+            try {
+                const res = await postJson(path, body);
+                const ms = Math.round(performance.now() - t0);
+                logApi('POST', path, res, ms);
+                setStatusOk();
+            } catch (e) {
+                const ms = Math.round(performance.now() - t0);
+                logApi('POST', path, { error: e.message }, ms, true);
+                setStatusErr(e.message);
+            }
+        }
+
+        async function pollStatus() {
+            try {
+                const t0 = performance.now();
+                const res = await fetch(api('/state/full'), { signal: AbortSignal.timeout(2000) });
+                const data = await res.json();
+                const ms = Math.round(performance.now() - t0);
+                const hp = data.head_pose;
+                if (hp) {
+                    if (hp.roll != null) actual.roll = (hp.roll * RAD2DEG).toFixed(1);
+                    if (hp.pitch != null) actual.pitch = (hp.pitch * RAD2DEG).toFixed(1);
+                    if (hp.yaw != null) actual.yaw = (hp.yaw * RAD2DEG).toFixed(1);
+                    if (hp.x != null) actual.x = hp.x.toFixed(4);
+                    if (hp.y != null) actual.y = hp.y.toFixed(4);
+                    if (hp.z != null) actual.z = hp.z.toFixed(4);
+                }
+                const ant = data.antennas_position;
+                if (ant) {
+                    actual.rAnt = (ant[0] * RAD2DEG).toFixed(1);
+                    actual.lAnt = (ant[1] * RAD2DEG).toFixed(1);
+                }
+                renderActuals();
+                if (!pollLogged) {
+                    logApi('GET', '/state/full', data, ms);
+                    pollLogged = true;
+                }
+            } catch (e) {
+                if (!pollLogged) {
+                    logApi('GET', '/state/full', { error: e.message }, 0, true);
+                    pollLogged = true;
+                }
+            }
+        }
+
+        let pollLogged = false;
+
+        // --- UI ---
+        function setStep(s) {
+            step = s;
+            document.querySelectorAll('.step-btn').forEach(b => {
+                b.classList.toggle('active', b.textContent === s + '°');
+            });
+        }
+
+        function getStep(key) {
+            const j = joints[key];
+            if (j.unit === 'm') return j.step;
+            return step;
+        }
+
+        function adjust(key, dir) {
+            const s = getStep(key);
+            joints[key].val = round(joints[key].val + dir * s);
+            sendTarget();
+        }
+
+        function round(v) { return Math.round(v * 10000) / 10000; }
+
+        function renderActuals() {
+            for (const key in actual) {
+                const el = document.getElementById('val-' + key);
+                if (!el) continue;
+                const j = joints[key];
+                el.innerHTML = j.unit === 'm'
+                    ? actual[key] + '<span class="unit">m</span>'
+                    : actual[key] + '<span class="unit">°</span>';
+            }
+        }
+
+        function buildRow(key) {
+            const j = joints[key];
+            return `
+                <div class="joint-row">
+                    <div class="joint-name">${j.label}</div>
+                    <button class="joint-btn" onpointerdown="adjust('${key}', -1)">−</button>
+                    <div class="joint-val" id="val-${key}">0<span class="unit">${j.unit}</span></div>
+                    <button class="joint-btn" onpointerdown="adjust('${key}', 1)">+</button>
+                </div>`;
+        }
+
+        function buildUI() {
+            const sections = { head: 'headJoints', pos: 'posJoints', ant: 'antJoints' };
+            for (const key in joints) {
+                const sec = joints[key].section;
+                document.getElementById(sections[sec]).innerHTML += buildRow(key);
+            }
+        }
+
+        async function resetAll() {
+            for (const key in joints) joints[key].val = 0;
+            const path = '/move/goto';
+            const body = {
+                head_pose: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 },
+                antennas: [0, 0],
+                duration: 1.0,
+            };
+            const t0 = performance.now();
+            try {
+                const res = await postJson(path, body);
+                const ms = Math.round(performance.now() - t0);
+                logApi('POST', path, res, ms);
+                setStatusOk();
+            } catch (e) {
+                const ms = Math.round(performance.now() - t0);
+                logApi('POST', path, { error: e.message }, ms, true);
+                setStatusErr(e.message);
+            }
+        }
+
+        function logApi(method, path, data, ms, isErr) {
+            const log = document.getElementById('apiLog');
+            const entry = document.createElement('div');
+            entry.className = 'api-entry';
+            const json = JSON.stringify(data, null, 2);
+            const ts = new Date().toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+            entry.innerHTML = `<span class="api-ts">${ts}</span><span class="api-method">${method}</span><span class="api-path">${path}</span><span class="api-time">${ms}ms</span><span class="api-res${isErr ? ' api-err' : ''}">${json}</span>`;
+            log.prepend(entry);
+            while (log.children.length > 50) log.lastChild.remove();
+        }
+
+        function clearLog() {
+            document.getElementById('apiLog').innerHTML = '';
+        }
+
+        function setStatusOk() {
+            document.getElementById('statusBar').innerHTML = '';
+        }
+
+        function setStatusErr(msg) {
+            document.getElementById('statusBar').innerHTML = `<span class="err">${msg}</span>`;
+        }
+
+        // --- Connection ---
+        async function connectToRobot() {
+            const ip = document.getElementById('robotIp').value.trim();
+            if (!ip) return showConnectError("Enter your robot's IP address");
+
+            const btn = document.getElementById('connectBtn');
+            btn.disabled = true;
+            btn.textContent = 'Connecting…';
+            hideConnectError();
+
+            try {
+                const res = await fetch(`http://${ip}:8000/api/motors/status`, {
+                    signal: AbortSignal.timeout(5000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                robotIp = ip;
+                localStorage.setItem('reachy_rps_ip', ip);
+
+                try { await postJson('/move/play/wake_up', {}); } catch (_) {}
+
+                document.getElementById('connectView').classList.add('hidden');
+                document.getElementById('ctrlView').classList.remove('hidden');
+                document.getElementById('robotLabel').textContent = ip;
+
+                buildUI();
+                pollStatus();
+                pollTimer = setInterval(pollStatus, 500);
+            } catch (e) {
+                showConnectError(`Can't reach robot at ${ip}:8000`);
+                btn.disabled = false;
+                btn.textContent = 'Connect';
+            }
+        }
+
+        function disconnect() {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+            document.getElementById('ctrlView').classList.add('hidden');
+            document.getElementById('connectView').classList.remove('hidden');
+        }
+
+        function showConnectError(msg) {
+            const el = document.getElementById('connectError');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        function hideConnectError() {
+            document.getElementById('connectError').classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const saved = localStorage.getItem('reachy_rps_ip');
+            if (saved) document.getElementById('robotIp').value = saved;
+        });
+    </script>
+</body>
+
+</html>
